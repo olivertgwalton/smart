@@ -9,49 +9,50 @@
 #include <stdlib.h>                 // Standard C libraries used            */
 #include <delays.h>                 // C18 Delays library included          */
 #include<usart.h>                   // C18 EUSART library and functions     */
-
+//================= FUNCTION DECLARATIONS ==================================*/
+void chk_isr(void);		            // ISR handler                          */
+void temp_sensor(void);             // Define function for ADC data         */
 #define buzzer  LATBbits.LATB7
 #define led_red  LATBbits.LATB6
-#define led_yellow LATBbits.LATB5 
+#define led_yellow LATBbits.LATB5
 #define led_green LATBbits.LATB4
 //================= FUNCTION DECLARATIONS ==================================*/
-void selection(void);		    // Define function for sending data     */
-void chk_isr(void);		    // ISR handler                          */
-void temp_sensor(void);
+void chk_isr(void);		            // ISR handler                          */
+void temp_sensor(void);             // Define function for ADC data         */
 //================== GLOBAL VARIABLES ======================================*/
 char dig1, dig2;
 float result;
 unsigned int int_extract;
-char reading;                 // Character array to store user input  */
 //=================== INTERRUPT SETUP ======================================*/
 #pragma code IntVector = 0x08       // High Priority Interrupt vector       */
-void hi_prior_int(void)		    // Interrupt handler function           */
+void hi_prior_int(void)		        // Interrupt handler function           */
 {                                   //                                      */
     _asm                            //                                      */
-    GOTO chk_isr		    // Branch to "chk_isr()"                */
+    GOTO chk_isr		            // Branch to "chk_isr()"                */
     _endasm                         //                                      */
 }                                   //                                      */
 #pragma code                        //Allows linker to locate remaining code*/
 #pragma interrupt chk_isr           //                                      */
-void chk_isr(void) {                 // Function definitions; here we can    */                                   // determine what caused the interrupt  */
-    if(PIR1bits.RCIF == 1)	    // Was interrupt from USART receiver ?  */
+void chk_isr(void) {                // Function definitions; here we can    */
+                                    // determine what caused the interrupt  */
+    if(PIR1bits.RCIF == 1)	        // Was interrupt from USART receiver ?  */
     {	                            //                                      */
         unsigned char rx_char;      //                                      */
         if(PIR1bits.RCIF == 1)	    // Check receiver flag is high          */
-        {	                    // If true we have new data received    */
-            rx_char = ReadUSART();  // Store new data into "read_char"      */
-            if(rx_char == '1')  // If the received data is equal to 'g' */
-            {                       // Call "Proceed()" which outputs a line*/
+        {	                        // If true we have new data received    */
+            rx_char = ReadUSART();  // Store new data into "rx_char"        */
+            if(rx_char == '1')      // If the received data is equal to '1' */
+            {                       // Call "temp_sensor()", set chan to 0  */
                 SetChanADC(ADC_CH0);
-                temp_sensor();	    // of text                              */
-            }	                    //                                      */
-            else if(rx_char == '2')
-            {
+                temp_sensor();
+            }
+            else if(rx_char == '2') // If the received data is equal to '2' */
+            {                       // Call "temp_sensor()", set chan to 1  */
                 SetChanADC(ADC_CH1);
                 temp_sensor();
             }
-        }	                    //                                      */
-    }	                            //                                      */
+        }
+    }
 }
 //=================== MAIN FUNCTION ========================================*/
 void main(void)                     //                                      */
@@ -62,36 +63,36 @@ void main(void)                     //                                      */
 
     INTCONbits.PEIE = 1;            // Enable peripheral interrupts         */
     INTCONbits.GIEH = 1;            // Enable all interrupts                */
-    
+
     OpenUSART(USART_TX_INT_OFF &    // Initialize USART, Tx interrupt OFF   */
-	       USART_RX_INT_ON &    // Receive interrupt ON                 */
-	     USART_ASYNCH_MODE &    // Use USART in asynchronous mode       */
-	       USART_EIGHT_BIT &    // Select 8-bit data mode               */
-	         USART_CONT_RX &    // Enable continuous receiving          */
-	    USART_BRGH_HIGH,129);    // Baud rate selection 19200 @ 20MHz    */
-    
+	       USART_RX_INT_ON &        // Receive interrupt ON                 */
+	     USART_ASYNCH_MODE &        // Use USART in asynchronous mode       */
+	       USART_EIGHT_BIT &        // Select 8-bit data mode               */
+	         USART_CONT_RX &        // Enable continuous receiving          */
+	    USART_BRGH_HIGH,129);       // Baud rate selection 9600 @ 20MHz     */
+
     OpenADC(ADC_FOSC_32 &           // Fosc = 32 is selected for ADC clock  */
          ADC_RIGHT_JUST &           // Store ADC result with Right Justified*/
       ADC_0_TAD,ADC_CH0 &           // 0Tad Acquisition at Channel 0        */
             ADC_INT_OFF &           // ADC interrupts are disabled          */
        ADC_VREFPLUS_VDD &           // Vref+ for ADC is the system's VDD    */
        ADC_VREFMINUS_VSS,           // Vref- for ADC is the system's VSS    */
-		 0b1011);  
-    
-    putrsUSART("Welcome to temperature measurement program: \r\n");    // Send the string of characters
-    putrsUSART("\r\n");          // Move terminal cursor one line down (new line)
-    putrsUSART("Press '1' for first sensor.\r\n");
-    putrsUSART("Press '2' for first sensor.\r\n");
-    while(BusyADC());
+		 0b1011);
+
+    putrsUSART("Welcome to temperature measurement program: \r\n");     // Send the string of characters
+    putrsUSART("\r\n");             // Move terminal cursor one line down (new line)
+    putrsUSART("Press '1' for first sensor.\r\n");      // Send the string of characters
+    putrsUSART("Press '2' for first sensor.\r\n");      // Send the string of characters
+    while(BusyADC());               // Wait for A-D conversion to complete  */
     while(1);                       // Loop as long as system is powered on */
-}	                            //                                      */
+}
 //==========================================================================*/
 void temp_sensor(void) {
     INTCONbits.PEIE = 1;            // Enable peripheral interrupts         */
     INTCONbits.GIEH = 1;            // Enable all interrupts                */
     while(1){
         ConvertADC();		        // Start A/D conversion                 */
-        while(BusyADC());
+        while(BusyADC());           // Wait for A-D conversion to complete  */
         result = ReadADC();         // Read ADC works only for RIGHT (ADC_RIGHT_JUST)
         if(ReadADC() < 52 || ReadADC() > 41){
            led_yellow = 1;
@@ -111,7 +112,6 @@ void temp_sensor(void) {
             led_yellow = 0;
             buzzer = 1;
         }
-        	    // Output the first 8-LSBs to PORTD     */
         Delay10KTCYx(250);          // Sampling delay (if needed)           */
         		/*
 		  For LM35 sensor, every 0.01V change is equivalent to 1 Celsius degree change.
@@ -124,7 +124,7 @@ void temp_sensor(void) {
 	    dig1 = int_extract / 10;         // Extract the first digit of the temperature  - e.g. 23 / 10 = 2
 	    dig2 = int_extract % 10;         // Extract the second digit of the temperature - e.g. 23 % 10 = 3
 
-		LATD = (dig1 << 4) | dig2;                                //                                      */
+		LATD = (dig1 << 4) | dig2;
     }
     CloseADC();
 }
