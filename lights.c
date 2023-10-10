@@ -4,17 +4,19 @@
 #pragma config MCLRE  = ON          // Master Clear enabled                 */
 #pragma config LVP  = OFF	        // Low Voltage Programming disabled     */
 //================= INCLUDED LIBRARIES =====================================*/
-#include<p18f4520.h>                // Include definitions for the processor*/
+#include <p18f4520.h>                // Include definitions for the processor*/
 #include <adc.h>                    // C18 ADC library included             */
 #include <stdlib.h>                 // Standard C libraries used            */
 #include <delays.h>                 // C18 Delays library included          */
-#include<usart.h>                   // C18 EUSART library and functions     */
+#include <usart.h>                   // C18 EUSART library and functions     */
 //================= FUNCTION DECLARATIONS ==================================*/
-
 #define buzzer  LATBbits.LATB7
 #define led_red  LATBbits.LATB6
 #define led_yellow LATBbits.LATB5
 #define led_green LATBbits.LATB4
+
+#define bcd1 LATDbits.LATD4
+#define bcd2 LATDbits.LATD5
 //================= FUNCTION DECLARATIONS ==================================*/
 void chk_isr(void);		            // ISR handler                          */
 void temp_sensor_ISR(void);             // Define function for ADC data         */
@@ -34,9 +36,6 @@ void hi_prior_int(void)		        // Interrupt handler function           */
 #pragma code                        //Allows linker to locate remaining code*/
 #pragma interrupt chk_isr           //                                      */
 void chk_isr(void) {                // Function definitions; here we can    */
-
-    
-                                    // determine what caused the interrupt  */
     if(PIR1bits.RCIF == 1)	        // Was interrupt from USART receiver ?  */
     {	                            //                                      */
               //                                      */
@@ -102,7 +101,7 @@ void main(void)                     //                                      */
             led_yellow = 0;
             buzzer = 1;
         }
-        Delay10KTCYx(250);          // Sampling delay (if needed)           */
+        Delay1KTCYx(2);          // Sampling delay (if needed)           */
         		/*
 		  For LM35 sensor, every 0.01V change is equivalent to 1 Celsius degree change.
 		  So if 5V is equivalent to 1023 ADC output,
@@ -113,14 +112,19 @@ void main(void)                     //                                      */
 		int_extract = result;            // conversion from float type into int type
 	    dig1 = int_extract / 10;         // Extract the first digit of the temperature  - e.g. 23 / 10 = 2
 	    dig2 = int_extract % 10;         // Extract the second digit of the temperature - e.g. 23 % 10 = 3
-
-		LATD = (dig1 << 4) | dig2;
+        
+        bcd1 = 1;
+        LATD = dig1;
+        Delay1KTCYx(2);
+        bcd1 = 0;
+        bcd2 = 1;
+        LATD = dig2;
+        Delay1KTCYx(2);
+        bcd2 = 0;
     }                      // Loop as long as system is powered on */
 }
 //==========================================================================*/
 void temp_sensor_ISR(void) {
-//    INTCONbits.PEIE = 1;            // Enable peripheral interrupts         */
-//    INTCONbits.GIEH = 0;            // Enable all interrupts                */
     PIE1bits.RCIE = 0;
     
     rx_char = ReadUSART();  // Store new data into "rx_char"        */
@@ -137,8 +141,6 @@ void temp_sensor_ISR(void) {
                putrsUSART("Channel 2 selected\r\n");      // Send the string of characters
                while(BusyUSART());
             }
-    //CloseADC();
-//    INTCONbits.GIE = 1;
     PIE1bits.RCIE = 1;
     PIR1bits.RCIF = 0;
 }
