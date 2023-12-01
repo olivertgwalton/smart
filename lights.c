@@ -9,17 +9,18 @@
 #include <stdlib.h>                 // Standard C libraries used            */
 #include <delays.h>                 // C18 Delays library included          */
 #include <usart.h>                   // C18 EUSART library and functions     */
+#include "lcd.h"
 //================= FUNCTION DECLARATIONS ==================================*/
-#define buzzer  LATBbits.LATB7
-#define led_red  LATBbits.LATB6
-#define led_yellow LATBbits.LATB5
-#define led_green LATBbits.LATB4
+#define led_red  LATEbits.LATE2
+#define led_yellow LATEbits.LATE1
+#define led_green LATEbits.LATE0
 
 #define bcd1 LATDbits.LATD4
 #define bcd2 LATDbits.LATD5
 //================= FUNCTION DECLARATIONS ==================================*/
 void chk_isr(void);		            // ISR handler                          */
 void temp_sensor_ISR(void);             // Define function for ADC data         */
+void RB_ISR(void) ; //Prototype for the goto that follows
 //================== GLOBAL VARIABLES ======================================*/
 char dig1, dig2;
 float result;
@@ -49,7 +50,8 @@ void chk_isr(void) {                // Function definitions; here we can    */
 void main(void)                     //                                      */
 {                                   //                                      */
     TRISD  = 0x00;                  // Configure PORTD as 8-bit output      */
-    TRISB = 0x00;                   // Configure Port B as 8-bit output     */
+    TRISB = 0xF0;;                   // Configure Port B as 8-bit output     */
+    TRISE = 0x00;
     ADCON1 = 0x7F;                  // Make all ports Digital               */
 
     INTCONbits.PEIE = 1;            // Enable peripheral interrupts         */
@@ -87,19 +89,16 @@ void main(void)                     //                                      */
            led_yellow = 1;
            led_green = 0;
            led_red = 0;
-           buzzer = 0;
         }
         if(ReadADC() < 41){
             led_yellow = 0;
             led_red = 0;
             led_green = 1;
-            buzzer = 1;
         }
         if(ReadADC() > 52){
             led_red = 1;
             led_green = 0;
             led_yellow = 0;
-            buzzer = 1;
         }
         Delay1KTCYx(2);          // Sampling delay (if needed)           */
         		/*
@@ -143,4 +142,46 @@ void temp_sensor_ISR(void) {
             }
     PIE1bits.RCIE = 1;
     PIR1bits.RCIF = 0;
+}
+/* ----- Keyboard Interrupt routine RB_ISR follows bellow: ---- */
+void RB_ISR (void) // This is the interrupt service routine
+{
+    INTCONbits.RBIE = 0; // Disable any further interrupts from Port B change input
+    
+        LATB = 0b11010000;          // Column 1 firstly set to zero         */
+        Delay1KTCYx(2);             // De-bounce delay                      */
+        if(PORTBbits.RB0 == 0)      // Check Row 1; Is Key 1 pressed?       */
+			LATD = 0x01;            // If so display key 1                  */
+        if(PORTBbits.RB1 == 0)      // Check Row 2; Is Key 4 pressed?       */
+			LATD = 0x04;            // If so display key 4                  */
+        if(PORTBbits.RB2 == 0)      // Check Row 3; Is Key 7 pressed?       */
+			LATD = 0x07;            // If so display key 7                  */
+        if(PORTBbits.RB3 == 0)      // Check Row 3; Is Key * pressed?       */
+            LATD = 0x80;            // If so display key *                  */
+                                    // Make column 2 zero and check for key */
+	 LATB = 0b10110000;          // Column 2  set to zero                */
+	 Delay1KTCYx(2);             // Debounce delay                       */
+		if(PORTBbits.RB0 == 0)      // Check Row 1; Is Key 2 pressed?       */
+			LATD = 0x02;            // If so display key 2                  */
+        if(PORTBbits.RB1 == 0)      // Check Row 2; Is Key 5 pressed?       */
+            LATD = 0x05;            // If so display key 5                  */
+        if(PORTBbits.RB2 == 0)      // Check Row 3; Is Key 8 pressed?       */
+            LATD = 0x08;            // If so display key 8                  */
+        if(PORTBbits.RB3 == 0)      // Check Row 4; Is Key 0 pressed?       */
+            LATD = 0x40;            // If so display key 0                  */
+                                    // Make Column 3 zero & check for key   */
+        PORTB = 0b01110000;         // Column 3 set to zero                 */
+        Delay1KTCYx(2);             // Debounce delay                       */
+        if(PORTBbits.RB0 == 0)      // Check Row 1; Is Key 3 pressed?       */
+			LATD = 0x03;            // If so display key 3                  */
+        if(PORTBbits.RB1 == 0)      // Check Row 2; Is Key 6 pressed?       */
+            LATD = 0x06;            // If so display key 6                  */
+        if(PORTBbits.RB2 == 0)      // Check Row 1; Is Key 9 pressed?       */
+			LATD = 0x09;            // If so display key 9                  */
+        if(PORTBbits.RB3 == 0)      // Check Row 1; Is Key # pressed?       */
+			LATD = 0x20;            // If so display key #           
+
+       
+    INTCONbits.RBIE = 1; // Re-enable RB interrupts
+    INTCONbits.RBIF = 0; // Clear IRBIF flag before returning to main program
 }

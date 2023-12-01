@@ -24,7 +24,7 @@ CLEAN_SUBPROJECTS=${CLEAN_SUBPROJECTS_${SUBPROJECTS}}
 
 
 # Project Name
-PROJECTNAME=Lights.X
+PROJECTNAME=smart.X
 
 # Active Configuration
 DEFAULTCONF=default
